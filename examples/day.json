@@ -1,0 +1,13 @@
+{
+  "screens": [{"screen": "A", "size": [1920, 1080]}, {"screen": "B", "size": [1080, 1920]}],
+  "editions": [
+    {"draft": "left", "screen": "A", "pictures": [
+      {"picture": "P", "artwork": "p", "size": [1200, 800], "rgb": [56, 109, 150]},
+      {"picture": "X", "artwork": "x", "size": [1024, 768], "rgb": [189, 94, 62]}
+    ]},
+    {"draft": "right", "screen": "B", "pictures": [
+      {"picture": "R", "artwork": "r", "size": [900, 1200], "rgb": [183, 140, 80]},
+      {"picture": "Q", "artwork": "q", "size": [640, 960], "rgb": [51, 92, 76]}
+    ]}
+  ]
+}
