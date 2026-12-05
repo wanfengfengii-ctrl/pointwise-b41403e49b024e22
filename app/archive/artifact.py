@@ -1,5 +1,5 @@
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 from app.archive.provenance import ArtifactOrigin
 
@@ -11,13 +11,21 @@ class Artifact:
     session: str
     origins: list[ArtifactOrigin]
 
+    def payload(self):
+        return {
+            'number': self.number,
+            'capture': self.capture,
+            'session': self.session,
+            'origins': [origin.payload() for origin in self.origins],
+        }
+
 
 def store_artifact(db, artifact):
     db.execute(
         'INSERT INTO artifacts(number, capture, session, origins) VALUES (?, ?, ?, ?)',
         (
             artifact.number, artifact.capture, artifact.session,
-            json.dumps([asdict(origin) for origin in artifact.origins]),
+            json.dumps([origin.payload() for origin in artifact.origins]),
         ),
     )
 

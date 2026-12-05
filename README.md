@@ -44,8 +44,9 @@ python3 -B -m app.program.http signer --db exhibition.sqlite --source http://127
 | 展务 `POST /dispatch` | 传 `action`，将已登记动作放入设备可领取状态。 |
 | 展务 `POST /present`、`GET /receipt?screen=A&action=...` | POST 传 `screen` 和 `action`。设备在实际出画时确认，返回含 `presentation` 的原动作回执。同号再次提交返回原执。GET 核回指定历史动作。 |
 | 展务 `POST /device/reopen`、`POST /device/readability` | 传 `screen`，后者另传布尔 `readable`。重开后等待一次新的出画确认。暂不可读期间可以确认出画。 |
-| 展务或观察 `GET /observe?screen=A` | `sample` 载明当前实际出画的展次、屏、稿版、画面、图件、矩形和任次。无当前可读样本时为 null。 |
+| 展务或观察 `GET /observe?screen=A` | `sample` 载明当前实际出画的展次、屏、稿版、画面、图件、矩形和任次。无当前可读样本时为 null。另附 `current_action`（设备当前已确认的动作，暂不可读时保留、重开清空）与 `confirmed`（该屏曾确认过的动作，按出画顺序）。 |
 | 签发 `POST /capture`、`GET /capture/status?capture=C1` | POST 传 `capture`、`left`、`right`，两屏有序且不同。`state` 为 `pending` 或 `issued`。待核时 `artifact` 为 null，已签 POST 返回原签件对象，GET 状态中的 `artifact` 为签件号。 |
+| 签发 `POST /live-capture` | 传 `capture`、`session`、`left_action`、`right_action`，指认签件当刻仍在两屏上的出画任次。已签返 200、待核返 202，字段和资格见 `LIVE_CAPTURE.md`。 |
 | 展务 `POST /close` | 传 `session`。返回固定闭场号和该展次截至交割时的有序签件号。闭场后的展次拒绝新的切页和签件，已派发动作的原确认仍可核回或办理。 |
 | 签发 `GET /retrieve?number=...` | 签件号返回固定签件和两侧原图，闭场号返回固定清单。 |
 

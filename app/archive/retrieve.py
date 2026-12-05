@@ -10,6 +10,9 @@ class ArtifactResult:
     artifact: Artifact
     originals: list[dict]
 
+    def payload(self):
+        return {'artifact': self.artifact.payload(), 'originals': self.originals}
+
 
 @dataclass(frozen=True)
 class CloseoutResult:

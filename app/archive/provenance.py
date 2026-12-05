@@ -14,9 +14,23 @@ class ArtifactOrigin:
     artwork: str
     viewport: dict
     occurrence: int
+    action: str | None = None
+
+    def payload(self):
+        value = {
+            'screen': self.screen,
+            'revision': self.revision,
+            'picture': self.picture,
+            'artwork': self.artwork,
+            'viewport': self.viewport,
+            'occurrence': self.occurrence,
+        }
+        if self.action is not None:
+            value['action'] = self.action
+        return value
 
 
-def freeze_origin(db, observation):
+def freeze_origin(db, observation, action=None):
     revision = get_revision(db, observation.revision)
     page = revision.page(observation.picture)
     target = page['screens'].get(observation.screen)
@@ -29,7 +43,7 @@ def freeze_origin(db, observation):
         raise ValueError('invalid_occurrence')
     return ArtifactOrigin(
         observation.screen, revision.revision, observation.picture,
-        page['artwork'], observation.viewport, occurrence,
+        page['artwork'], observation.viewport, occurrence, action,
     )
 
 

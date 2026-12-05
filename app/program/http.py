@@ -10,10 +10,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from app.archive.retrieve import retrieve
+from app.capture.live import live_capture
 from app.capture.request import capture
 from app.capture.status import get_capture
 from app.display.device import reopen_device, set_readable
-from app.display.observation import observe
+from app.display.observation import observe_state, sample_payload
 from app.display.present import present
 from app.display.receipts import get_receipt
 from app.edition.artwork import get_artwork, store_artwork
@@ -53,6 +54,9 @@ CREATE TABLE IF NOT EXISTS turns (
 );
 CREATE TABLE IF NOT EXISTS captures (
     capture TEXT PRIMARY KEY, left_screen TEXT NOT NULL, right_screen TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'witness' CHECK(kind IN ('witness', 'live')),
+    session TEXT REFERENCES sessions(session),
+    left_action TEXT, right_action TEXT,
     artifact TEXT UNIQUE REFERENCES artifacts(number), CHECK(left_screen <> right_screen)
 );
 CREATE TABLE IF NOT EXISTS artifacts (
@@ -101,9 +105,26 @@ def initialize(db_path=None, display_path=None):
         if path is not None:
             with closing(_connect(path)) as db, db:
                 db.executescript('BEGIN IMMEDIATE;\n' + schema)
+                if path == db_path:
+                    _migrate_captures(db)
+
+
+def _migrate_captures(db):
+    columns = {row['name'] for row in db.execute('PRAGMA table_info(captures)')}
+    additions = {
+        'kind': "kind TEXT NOT NULL DEFAULT 'witness' CHECK(kind IN ('witness', 'live'))",
+        'session': 'session TEXT REFERENCES sessions(session)',
+        'left_action': 'left_action TEXT',
+        'right_action': 'right_action TEXT',
+    }
+    for name, definition in additions.items():
+        if name not in columns:
+            db.execute('ALTER TABLE captures ADD COLUMN ' + definition)
 
 
 def _json_default(value):
+    if hasattr(value, 'payload'):
+        return value.payload()
     if is_dataclass(value):
         return asdict(value)
     raise TypeError(f'Cannot encode {type(value).__name__}')
@@ -189,6 +210,16 @@ def _signer_route(db, source, method, path, fields):
     match method, path:
         case 'POST', '/capture':
             return 200, capture(db, source, fields['capture'], fields['left'], fields['right'])
+        case 'POST', '/live-capture':
+            try:
+                args = (
+                    fields['capture'], fields['session'],
+                    fields['left_action'], fields['right_action'],
+                )
+            except KeyError as error:
+                raise ValueError('missing_field:' + str(error.args[0])) from error
+            result = live_capture(db, source, *args)
+            return (202 if result['state'] == 'pending' else 200), result
         case 'GET', '/capture/status':
             return 200, get_capture(db, identifier(fields['capture']))
         case 'GET', '/retrieve':
@@ -213,10 +244,14 @@ class _ExhibitionServer(ThreadingHTTPServer):
             if self.observation_gate is not None:
                 self.observation_gate('before', screen)
             with closing(_connect(self.display_path)) as db:
-                sample = observe(db, screen)
+                state = observe_state(db, screen)
             if self.observation_gate is not None:
                 self.observation_gate('after', screen)
-            return 200, {'sample': sample}
+            return 200, {
+                'sample': sample_payload(state.sample),
+                'current_action': state.current_action,
+                'confirmed': list(state.confirmed),
+            }
         if self.role == 'observer':
             raise LookupError('unknown_route')
         with closing(_connect(self.db_path)) as db:
